@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SUBAYBAY – Captain Compliance</title>
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <link rel="stylesheet" href="../assets/css/captain.css" />
+</head>
+<body data-role="captain" data-tab="compliance">
+  <div class="app-layout" id="app-shell">
+    <!-- Sidebar injected by layout.js -->
+    <main class="main-content">
+      <header class="page-header">
+        <div>
+          <h1>Compliance</h1>
+          <p class="subtitle">See how your barangay's reporting score was calculated.</p>
+        </div>
+        <div class="header-actions">
+          <span class="header-date" id="current-date-label"><span class="live-date"></span></span>
+          <button type="button" class="icon-btn" id="cap-notif-btn" aria-label="Notifications">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Filter Bar Card -->
+      <section class="cap-card cap-comp-filter-bar">
+        <div class="cap-comp-filter-group cap-comp-filter-group--wide">
+          <label for="cap-comp-activity-filter" class="cap-inline-label">Activity</label>
+          <select id="cap-comp-activity-filter" class="cap-select cap-select--full">
+            <option value="all">All activities</option>
+            <option value="Monthly Accomplishment Report">Monthly Accomplishment Report</option>
+            <option value="Peace & Order Council Minutes">Peace &amp; Order Council Minutes</option>
+            <option value="Waste Collection Report">Waste Collection Report</option>
+            <option value="Barangay Council Meeting Summary">Barangay Council Meeting Summary</option>
+            <option value="Clean-up Drive Report">Clean-up Drive Report</option>
+            <option value="Quarterly Financial Utilization">Quarterly Financial Utilization</option>
+          </select>
+        </div>
+
+        <div class="cap-comp-filter-group">
+          <label for="cap-comp-type-filter" class="cap-inline-label">Reporting Type</label>
+          <select id="cap-comp-type-filter" class="cap-select">
+            <option value="Monthly" selected>Monthly</option>
+            <option value="Quarterly">Quarterly</option>
+            <option value="all">All Types</option>
+          </select>
+        </div>
+
+        <div class="cap-comp-filter-group">
+          <label for="cap-comp-period-filter" class="cap-inline-label">Reporting Period</label>
+          <select id="cap-comp-period-filter" class="cap-select">
+            <option value="March 2026" selected>March 2026</option>
+            <option value="February 2026">February 2026</option>
+            <option value="Q1 2026">Q1 2026</option>
+            <option value="all">All Periods</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- 3 Compliance Summary KPI Cards -->
+      <section class="cap-kpi-grid">
+        <div class="cap-kpi-card">
+          <div class="cap-kpi-label">Compliance Rate</div>
+          <div class="cap-kpi-num crimson" id="cap-comp-rate">75%</div>
+        </div>
+        <div class="cap-kpi-card">
+          <div class="cap-kpi-label">Points Earned</div>
+          <div class="cap-kpi-num navy" id="cap-comp-earned">3.0</div>
+        </div>
+        <div class="cap-kpi-card">
+          <div class="cap-kpi-label">Possible Points</div>
+          <div class="cap-kpi-num navy" id="cap-comp-possible">4.0</div>
+        </div>
+      </section>
+
+      <!-- Score Breakdown Table Card -->
+      <section class="cap-card cap-table-card">
+        <div class="cap-card-topbar">
+          <h2>Score Breakdown</h2>
+          <span class="cap-muted-tag">Finalized DILG Results</span>
+        </div>
+
+        <div class="cap-table-wrap">
+          <table class="cap-table" id="cap-compliance-table">
+            <thead>
+              <tr>
+                <th>Activity</th>
+                <th>Reporting Period</th>
+                <th>Submission Result</th>
+                <th class="text-right">Points Earned</th>
+                <th class="text-right">Possible Points</th>
+              </tr>
+            </thead>
+            <tbody id="cap-compliance-tbody">
+              <!-- Filled by the page script -->
+            </tbody>
+          </table>
+        </div>
+
+        <div class="cap-scoring-note">
+          <strong>Scoring Note:</strong> Each report confirmed by DILG on or before the deadline earns 1.0 point, and a confirmed late report earns 0.5 point. Reports denied by DILG, or not submitted by the cut-off, earn 0.0 points. Reports still waiting for review and open requirements are not scored yet. Your compliance rate is total points earned divided by total possible points.</div>
+      </section>
+    </main>
+  </div>
+  <script src="../assets/js/layout.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="../assets/js/pages/captain.js"></script>
+</body>
+</html>

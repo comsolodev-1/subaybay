@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SUBAYBAY — Reports</title>
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <link rel="stylesheet" href="../assets/css/super-admin.css" />
+</head>
+<body data-role="super-admin" data-tab="reports">
+
+  <div id="app-shell" class="app-layout">
+    <main class="main-content">
+
+      <!-- Page Header -->
+      <header class="page-header">
+        <div>
+          <h1>Reports</h1>
+          <p class="subtitle">Generate, preview, and download barangay monitoring reports.</p>
+        </div>
+        <div class="header-meta"><span class="live-date"></span> 🔔</div>
+      </header>
+
+      <!-- Report Setup Filter Card -->
+      <section class="card report-setup-card">
+        <div class="card-title">Report Setup</div>
+
+        <div class="report-setup-grid">
+          <div class="filter-field">
+            <label for="rep-type-select">Report Type</label>
+            <select id="rep-type-select" class="select-filter">
+              <option value="summary">Submission Summary</option>
+              <option value="ranking">Compliance Ranking Sheet</option>
+              <option value="delinquent">Late & Delinquent Log</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="rep-freq-select">Reporting Type</label>
+            <select id="rep-freq-select" class="select-filter">
+              <option value="Monthly">Monthly</option>
+              <option value="Quarterly">Quarterly</option>
+              <option value="Semi-Annual">Semi-Annual</option>
+              <option value="Annual">Annual</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="rep-period-select">Reporting Period</label>
+            <select id="rep-period-select" class="select-filter">
+              <option value="March 2026">March 2026</option>
+              <option value="February 2026">February 2026</option>
+              <option value="January 2026">January 2026</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="rep-brgy-select">Barangay</label>
+            <select id="rep-brgy-select" class="select-filter">
+              <option value="All barangays">All barangays</option>
+              <option value="Binanuaan">Binanuaan</option>
+              <option value="Caawigan">Caawigan</option>
+              <option value="Cahabaan">Cahabaan</option>
+              <option value="Calintaan">Calintaan</option>
+              <option value="Del Carmen">Del Carmen</option>
+              <option value="Gabon">Gabon</option>
+              <option value="Itomang">Itomang</option>
+              <option value="Poblacion">Poblacion</option>
+              <option value="San Isidro">San Isidro</option>
+              <option value="San Jose">San Jose</option>
+              <option value="San Nicolas">San Nicolas</option>
+              <option value="Santa Cruz">Santa Cruz</option>
+              <option value="Santa Elena">Santa Elena</option>
+              <option value="Santo Niño">Santo Niño</option>
+              <option value="Talisay Proper">Talisay Proper</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="rep-activity-select">Activity</label>
+            <select id="rep-activity-select" class="select-filter">
+              <option value="All activities">All activities</option>
+              <option value="Monthly Accomplishment Report">Monthly Accomplishment Report</option>
+              <option value="Clean-up report">Clean-up report</option>
+              <option value="Community outreach report">Community outreach report</option>
+              <option value="Council meeting summary">Council meeting summary</option>
+              <option value="Facility inspection">Facility inspection</option>
+              <option value="Waste collection report">Waste collection report</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="report-setup-footer">
+          <button type="button" class="btn-crimson" id="btn-generate-report">
+             Generate Report
+          </button>
+        </div>
+      </section>
+
+      <!-- Submission Summary Output Card -->
+      <section class="card" id="report-preview-card">
+        <div class="card-header-row">
+          <div>
+            <div class="card-title" id="rep-output-title">Submission Summary</div>
+            <div class="card-sub" id="rep-output-meta"></div>
+          </div>
+
+          <div class="report-header-actions">
+            <button type="button" class="btn-outline-sm" id="btn-print-report"> Print</button>
+            <button type="button" class="btn-navy" id="btn-download-pdf"> Download PDF</button>
+          </div>
+        </div>
+
+        <table>
+          <thead id="reports-thead"><tr>
+              <th>Barangay</th>
+              <th>Activity</th>
+              <th style="text-align:center;">On-Time</th>
+              <th style="text-align:center;">Late</th>
+              <th style="text-align:center;">Missing</th>
+            </tr></thead>
+          <tbody id="reports-tbody">
+            <!-- Filled by the page script -->
+          </tbody>
+        </table>
+      </section>
+
+    </main>
+  </div>
+  <script src="../assets/js/layout.js"></script>
+  <script src="../assets/js/core.js"></script>
+  <script src="../assets/js/pages/super-admin.js"></script>
+</body>
+</html>
