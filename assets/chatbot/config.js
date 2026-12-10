@@ -10,5 +10,6 @@ window.AI_WIDGET_CONFIG = {
   storageKey: 'subaybay_chat',
   welcomeMessage: "👋 Hi! I'm the SUBAYBAY Assistant. Ask me how to submit, review, or track barangay reports.",
   systemPrompt: 'You are the SUBAYBAY Assistant.',
-  modelReadyReply: 'Ready to help with SUBAYBAY.'
+  modelReadyReply: 'Ready to help with SUBAYBAY.',
+  thinkingWords: ['Thinking', 'Analyzing', 'Crystallizing']
 };
