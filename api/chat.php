@@ -5,6 +5,24 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
+$debug = getenv('CHAT_DEBUG') === '1';
+ini_set('display_errors', '0');
+set_exception_handler(function ($error) use ($debug) {
+    error_log('[chat] ' . $error);
+    fail(500, $debug ? $error->getMessage() : 'Chatbot server error.');
+});
+register_shutdown_function(function () use ($debug) {
+    $last = error_get_last();
+    if ($last && in_array($last['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_RECOVERABLE_ERROR], true)) {
+        error_log('[chat] ' . $last['message']);
+        if (!headers_sent()) {
+            http_response_code(500);
+            header('Content-Type: application/json; charset=utf-8');
+        }
+        echo json_encode(['error' => $debug ? $last['message'] : 'Chatbot server error.']);
+    }
+});
+
 function fail(int $code, string $message): void
 {
     http_response_code($code);
@@ -25,6 +43,11 @@ if ($origin !== '') {
     }
 }
 
+foreach (['chat_config.php', 'chat_knowledge.php'] as $needed) {
+    if (!is_file(__DIR__ . '/' . $needed)) {
+        fail(500, 'Missing file: api/' . $needed);
+    }
+}
 $config = require __DIR__ . '/chat_config.php';
 $apiKey = trim((string)($config['gemini_api_key'] ?? ''));
 $models = array_values(array_filter((array)($config['models'] ?? [$config['model'] ?? '']), function ($name) {

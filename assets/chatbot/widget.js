@@ -302,6 +302,7 @@
       addMessage('bot', reply);
     } catch (err) {
       typingEl.remove();
+      console.warn('[chatbot]', err.message);
       refundLimit();
       updateLimitUI();
       const match = bestFaq(text);
