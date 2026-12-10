@@ -9,7 +9,3 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
-
-# Private credentials
-api/chat_config.php
-.env
