@@ -46,6 +46,11 @@
     try { localStorage.setItem(LIMIT_KEY, JSON.stringify({ count: l.date === today() ? l.count + 1 : 1, date: today() })); } catch {}
   }
 
+  function refundLimit() {
+    const l = getLimit();
+    try { localStorage.setItem(LIMIT_KEY, JSON.stringify({ count: Math.max(0, l.count - 1), date: l.date })); } catch {}
+  }
+
   function loadHistory() {
     try { const r = sessionStorage.getItem(SESSION_KEY); return r ? JSON.parse(r) : []; } catch { return []; }
   }
@@ -97,6 +102,14 @@
     #ar-input:focus{border-color:var(--accent,${config.accentColor})}
     #ar-input::placeholder{color:var(--muted,#706f6a)}
     #ar-input:disabled,#ar-send:disabled{opacity:.4;cursor:not-allowed}
+    .ar-think{display:flex;align-items:center;gap:8px;font-size:13px}
+    .ar-spark{color:var(--accent,${config.accentColor});display:inline-block;animation:ar-spin 2.4s linear infinite}
+    .ar-think-text{background:linear-gradient(90deg,#8a8a85 0%,#8a8a85 35%,var(--accent,${config.accentColor}) 50%,#8a8a85 65%,#8a8a85 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;animation:ar-shimmer 1.6s linear infinite}
+    @keyframes ar-spin{to{transform:rotate(360deg)}}
+    @keyframes ar-shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
+    #ar-chips{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px 4px;max-height:96px;overflow-y:auto;border-top:1px solid var(--border,#e5e4e0)}
+    #ar-chips button{font-size:11.5px;line-height:1.3;padding:5px 10px;border-radius:999px;border:1px solid var(--accent,${config.accentColor});background:transparent;color:var(--accent,${config.accentColor});cursor:pointer;text-align:left}
+    #ar-chips button:hover{background:var(--accent,${config.accentColor});color:#fff}
     #ar-send{background:var(--accent,${config.accentColor});color:#fff;border:none;border-radius:10px;width:36px;height:36px;flex-shrink:0;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:opacity .2s,transform .15s}
     #ar-send:hover:not(:disabled){opacity:.88}
     #ar-send:active:not(:disabled){transform:scale(.93)}
@@ -141,6 +154,42 @@
   const charCount  = panel.querySelector('#ar-char-count');
   const usedEl     = panel.querySelector('#ar-used');
 
+  const FAQ = Array.isArray(window.SUBAYBAY_FAQ) ? window.SUBAYBAY_FAQ : [];
+  const chipsEl = document.createElement('div');
+  chipsEl.id = 'ar-chips';
+  panel.querySelector('#ar-footer').before(chipsEl);
+
+  function renderChips(list) {
+    chipsEl.innerHTML = '';
+    list.forEach(item => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = item.q;
+      b.addEventListener('click', () => answerFaq(item));
+      chipsEl.appendChild(b);
+    });
+    chipsEl.style.display = list.length ? 'flex' : 'none';
+  }
+
+  function bestFaq(text) {
+    const t = text.toLowerCase();
+    let best = null, bestScore = 0;
+    FAQ.forEach(item => {
+      const score = item.k.reduce((n, word) => n + (t.includes(word) ? 1 : 0), 0);
+      if (score > bestScore) { best = item; bestScore = score; }
+    });
+    return best;
+  }
+
+  function answerFaq(item) {
+    if (isTyping) return;
+    addMessage('user', item.q);
+    addMessage('bot', item.a);
+    history.push({ role: 'user', parts: [{ text: item.q }] }, { role: 'model', parts: [{ text: item.a }] });
+    if (history.length > 40) history = history.slice(-40);
+    saveHistory(history);
+  }
+
   let history  = loadHistory();
   let isOpen   = false;
   let isTyping = false;
@@ -170,9 +219,19 @@
   }
 
   function showTyping() {
+    const words = config.thinkingWords || ['Thinking', 'Analyzing', 'Searching the guide', 'Crystallizing', 'Almost there'];
+    let step = 0;
     const div = document.createElement('div');
     div.className = 'ar-msg bot';
-    div.innerHTML = '<div class="ar-typing"><span></span><span></span><span></span></div>';
+    div.innerHTML = '<div class="ar-think"><span class="ar-spark">✦</span><span class="ar-think-text"></span></div>';
+    const label = div.querySelector('.ar-think-text');
+    const show = () => { label.textContent = words[Math.min(step, words.length - 1)] + '…'; };
+    show();
+    const timer = setInterval(() => {
+      if (!div.isConnected) return clearInterval(timer);
+      step = step + 1 >= words.length ? words.length - 1 : step + 1;
+      show();
+    }, 1600);
     messagesEl.appendChild(div);
     messagesEl.scrollTop = messagesEl.scrollHeight;
     return div;
@@ -189,18 +248,23 @@
   }
 
   async function sendToGemini(userText) {
-    const contents = [
-      { role: 'user',  parts: [{ text: SYSTEM }] },
-      { role: 'model', parts: [{ text: config.modelReadyReply || `Got it! I am ${config.botName}, ready to help.` }] },
-      ...history,
-      { role: 'user',  parts: [{ text: userText }] }
-    ];
+    let recent = history.slice(-10);
+    while (recent.length && recent[0].role !== 'user') recent = recent.slice(1);
+    const contents = [...recent, { role: 'user', parts: [{ text: userText }] }];
 
-    const res = await fetch(GEMINI_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents, generationConfig: { maxOutputTokens: 400, temperature: 0.7 } })
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 28000);
+    let res;
+    try {
+      res = await fetch(GEMINI_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents }),
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timer);
+    }
 
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
@@ -208,11 +272,7 @@
     }
 
     const data = await res.json();
-
-    if (!data.candidates?.length) {
-      throw new Error('no_candidates');
-    }
-
+    if (!data.candidates?.length) throw new Error('no_candidates');
     return data.candidates[0].content.parts[0].text;
   }
 
@@ -242,10 +302,15 @@
       addMessage('bot', reply);
     } catch (err) {
       typingEl.remove();
-      const m = String(err.message);
-      const msg = m.includes('429') ? '⏳ Too many requests — wait a moment and try again!'
-        : '⚠️ Error: ' + m;
-      addMessage('bot', msg);
+      refundLimit();
+      updateLimitUI();
+      const match = bestFaq(text);
+      if (match) {
+        addMessage('bot', match.a + '\n\n_The AI is busy right now, so this is a saved answer._');
+      } else {
+        addMessage('bot', "The AI is busy right now, so I can only answer common questions. Tap one below, or try again in a moment.");
+      }
+      renderChips(FAQ);
     }
 
     isTyping = false;
@@ -269,7 +334,7 @@
 
   function openPanel() {
     isOpen = true; panel.classList.add('open');
-    renderHistory(); updateLimitUI();
+    renderHistory(); renderChips(FAQ); updateLimitUI();
     setTimeout(() => inputEl.focus(), 250);
   }
   function closePanel() { isOpen = false; panel.classList.remove('open'); }

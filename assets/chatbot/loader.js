@@ -8,6 +8,6 @@
   }
   load('config.js', function () {
     window.AI_WIDGET_CONFIG.apiEndpoint = new URL('../../api/chat.php', base).href;
-    load('widget.js');
+    load('faq.js', function () { load('widget.js'); });
   });
 })();

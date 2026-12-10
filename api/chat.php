@@ -27,8 +27,10 @@ if ($origin !== '') {
 
 $config = require __DIR__ . '/chat_config.php';
 $apiKey = trim((string)($config['gemini_api_key'] ?? ''));
-$model = (string)($config['model'] ?? 'gemini-3.1-flash-lite');
-if ($apiKey === '' || strpos($apiKey, 'PASTE_YOUR') === 0 || !preg_match('/^[A-Za-z0-9._-]+$/', $model)) {
+$models = array_values(array_filter((array)($config['models'] ?? [$config['model'] ?? '']), function ($name) {
+    return is_string($name) && preg_match('/^[A-Za-z0-9._-]+$/', $name);
+}));
+if ($apiKey === '' || strpos($apiKey, 'PASTE_YOUR') === 0 || !$models) {
     fail(500, 'Chatbot is not configured.');
 }
 
@@ -77,42 +79,77 @@ if ($totalLength > 12000) {
 $payload = json_encode([
     'systemInstruction' => ['parts' => [['text' => (string)require __DIR__ . '/chat_knowledge.php']]],
     'contents' => $contents,
-    'generationConfig' => ['maxOutputTokens' => 400, 'temperature' => 0.5],
+    'generationConfig' => ['maxOutputTokens' => 350, 'temperature' => 0.5],
 ]);
-$url = 'https://generativelanguage.googleapis.com/v1beta/models/' . $model . ':generateContent';
 $headers = ['Content-Type: application/json', 'x-goog-api-key: ' . $apiKey];
 
-if (function_exists('curl_init')) {
-    $curl = curl_init($url);
-    curl_setopt_array($curl, [
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => $payload,
-        CURLOPT_HTTPHEADER => $headers,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 25,
-    ]);
-    $response = curl_exec($curl);
-    $status = (int)curl_getinfo($curl, CURLINFO_HTTP_CODE);
-    curl_close($curl);
-} else {
+function callModel(string $model, string $payload, array $headers, int $timeout): array
+{
+    $url = (getenv('GEMINI_BASE_URL') ?: 'https://generativelanguage.googleapis.com') . '/v1beta/models/' . $model . ':generateContent';
+    if (function_exists('curl_init')) {
+        $curl = curl_init($url);
+        curl_setopt_array($curl, [
+            CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload, CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => $timeout,
+        ]);
+        $response = curl_exec($curl);
+        $status = (int)curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        curl_close($curl);
+        return [$status, $response === false ? '' : (string)$response];
+    }
     $context = stream_context_create(['http' => [
-        'method' => 'POST', 'header' => implode("\r\n", $headers), 'content' => $payload, 'timeout' => 25, 'ignore_errors' => true,
+        'method' => 'POST', 'header' => implode("\r\n", $headers), 'content' => $payload, 'timeout' => $timeout, 'ignore_errors' => true,
     ]]);
     $response = @file_get_contents($url, false, $context);
     $status = 0;
     if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $match)) {
         $status = (int)$match[1];
     }
+    return [$status, $response === false ? '' : $response];
 }
 
-if ($response === false || $status === 0) {
-    fail(502, 'Could not reach the AI service. Your host may block outgoing requests.');
-}
+// Remember which models just failed (and which one worked last) so later requests skip bad models instantly.
+$stateFile = rtrim(sys_get_temp_dir(), '/\\') . '/subaybay_chat_models.json';
+$state = json_decode((string)@file_get_contents($stateFile), true);
+$state = is_array($state) ? $state : [];
+$down = is_array($state['down'] ?? null) ? $state['down'] : [];
+$good = $state['good'] ?? '';
+$saveState = function () use (&$down, &$good, $stateFile, $now) {
+    $down = array_filter($down, function ($until) use ($now) { return is_int($until) && $until > $now; });
+    @file_put_contents($stateFile, json_encode(['down' => $down, 'good' => $good]), LOCK_EX);
+};
 
-$data = json_decode($response, true);
-if ($status !== 200 || !is_array($data)) {
-    $message = $status === 429 ? '429 Too Many Requests' : (is_array($data) ? ($data['error']['message'] ?? 'AI service error.') : 'AI service error.');
-    fail($status >= 400 ? $status : 502, $message);
+if ($good !== '' && in_array($good, $models, true)) {
+    $models = array_merge([$good], array_diff($models, [$good]));
 }
+$ready = array_values(array_filter($models, function ($name) use ($down, $now) { return ($down[$name] ?? 0) <= $now; }));
+$order = $ready ?: $models;
 
-echo json_encode(['candidates' => $data['candidates'] ?? []]);
+$started = microtime(true);
+foreach ($order as $model) {
+    $remaining = 20 - (int)(microtime(true) - $started);
+    if ($remaining < 3) break;
+    [$status, $response] = callModel($model, $payload, $headers, min(8, $remaining));
+    $data = json_decode($response, true);
+    $text = is_array($data) ? ($data['candidates'][0]['content']['parts'][0]['text'] ?? '') : '';
+
+    if ($status === 200 && $text !== '') {
+        $good = $model;
+        unset($down[$model]);
+        $saveState();
+        echo json_encode(['candidates' => $data['candidates'], 'model' => $model]);
+        exit;
+    }
+    if ($status === 401 || $status === 403) {
+        fail(500, 'The chatbot key was rejected. Check GEMINI_API_KEY.');
+    }
+    if ($status === 0 || $status === 429 || $status >= 500) {
+        $down[$model] = $now + ($status === 429 ? 90 : 60);
+    } elseif ($status === 404) {
+        $down[$model] = $now + 600;
+    }
+}
+$saveState();
+
+http_response_code(503);
+echo json_encode(['error' => 'The AI is busy right now. Please try again in a moment.', 'offline' => true]);
